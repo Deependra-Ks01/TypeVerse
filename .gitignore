@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build
+dist/
+.next/
+out/
+build/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Testing
+coverage/
+
+# Prisma
+apps/backend/prisma/*.db
+
+# Firebase
+**/firebase-service-account.json
+**/*-firebase-adminsdk-*.json
+**/serviceAccountKey.json
+*.pem
+*.key
+
+# Docker
+.docker/
+
+# Misc
+*.tsbuildinfo
+.turbo/

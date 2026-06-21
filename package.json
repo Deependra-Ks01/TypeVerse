@@ -1,0 +1,24 @@
+{
+  "name": "typeverse",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TypeVerse - Level Up Your Typing Skills",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @typeverse/frontend --filter @typeverse/backend dev",
+    "dev:frontend": "pnpm --filter @typeverse/frontend dev",
+    "dev:backend": "pnpm --filter @typeverse/backend dev",
+    "build": "pnpm --filter @typeverse/shared build && pnpm --filter @typeverse/backend build && pnpm --filter @typeverse/frontend build",
+    "lint": "pnpm -r lint",
+    "db:generate": "pnpm --filter @typeverse/backend prisma:generate",
+    "db:push": "pnpm --filter @typeverse/backend prisma:push",
+    "db:seed": "pnpm --filter @typeverse/backend prisma:seed",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:build": "docker compose build"
+  },
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@9.15.0"
+}

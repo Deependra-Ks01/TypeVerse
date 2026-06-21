@@ -1,0 +1,406 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum TestMode {
+  time
+  words
+  quote
+  custom
+  programming
+}
+
+enum ChallengeType {
+  tests
+  accuracy
+  words
+  score
+}
+
+enum NotificationType {
+  achievement_unlocked
+  streak_reminder
+  challenge_available
+  friend_request
+  level_up
+  badge_earned
+}
+
+enum StoreCategory {
+  keyboard_theme
+  avatar
+  profile_border
+  effect
+}
+
+enum ThemeName {
+  dark
+  light
+  cyberpunk
+  minimal
+  matrix
+  glassmorphism
+}
+
+enum BadgeSlug {
+  beginner
+  fast_fingers
+  accuracy_master
+  night_owl
+  wpm_100_club
+  marathon_typer
+}
+
+model User {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  firebaseUid   String   @unique
+  email         String   @unique
+  displayName   String
+  avatarUrl     String?
+  role          UserRole @default(USER)
+  isBanned      Boolean  @default(false)
+  isPublic      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  profile       Profile?
+  settings      Settings?
+  typingSessions TypingSession[]
+  typingStats   TypingStats?
+  xpLogs        XpLog[]
+  coins         CoinTransaction[]
+  achievements  UserAchievement[]
+  notifications Notification[]
+  dailyStreaks  DailyStreak[]
+  challengeProgress ChallengeProgress[]
+  followers     Follow[] @relation("Following")
+  following     Follow[] @relation("Follower")
+  ownedItems    UserStoreItem[]
+
+  @@index([createdAt])
+  @@index([role])
+  @@map("users")
+}
+
+model Profile {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId          String    @unique @db.ObjectId
+  bio             String?
+  country         String?
+  level           Int       @default(1)
+  xp              Int       @default(0)
+  coinBalance     Int       @default(0)
+  currentStreak   Int       @default(0)
+  bestStreak      Int       @default(0)
+  totalTests      Int       @default(0)
+  bestWpm         Float     @default(0)
+  averageWpm      Float     @default(0)
+  averageAccuracy Float     @default(0)
+  favoriteMode    TestMode?
+  socialLinks     Json?
+  lastActiveAt    DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([level])
+  @@index([bestWpm])
+  @@index([country])
+  @@map("profiles")
+}
+
+model Settings {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String    @unique @db.ObjectId
+  theme     ThemeName @default(dark)
+  soundEnabled Boolean @default(true)
+  showWpmLive  Boolean @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("settings")
+}
+
+model TypingSession {
+  id                   String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId               String    @db.ObjectId
+  mode                 TestMode
+  duration             Int?
+  wordCount            Int?
+  programmingLanguage  String?
+  text                 String
+  typedText            String
+  wpm                  Float
+  rawWpm               Float
+  accuracy             Float
+  cpm                  Float
+  errorRate            Float
+  consistencyScore     Float
+  reactionTime         Float
+  backspaceCount       Int
+  idleTimeMs           Int
+  averageKeyInterval   Float
+  wordCompletionSpeed  Float
+  keyAnalytics         Json
+  insights             Json
+  xpEarned             Int       @default(0)
+  coinsEarned          Int       @default(0)
+  startedAt            DateTime
+  completedAt          DateTime
+  createdAt            DateTime  @default(now())
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replayData ReplayData?
+
+  @@index([userId, completedAt])
+  @@index([userId, mode])
+  @@index([wpm])
+  @@index([completedAt])
+  @@map("typing_sessions")
+}
+
+model TypingStats {
+  id              String @id @default(auto()) @map("_id") @db.ObjectId
+  userId          String @unique @db.ObjectId
+  dailyStats      Json   @default("[]")
+  weeklyStats     Json   @default("[]")
+  monthlyStats    Json   @default("[]")
+  keyHeatmap      Json   @default("{}")
+  commonMistakes  Json   @default("[]")
+  fingerWeakness  Json   @default("{}")
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("typing_stats")
+}
+
+model ReplayData {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  sessionId String   @unique @db.ObjectId
+  frames    Json
+  keyEvents Json
+  createdAt DateTime @default(now())
+
+  session TypingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("replay_data")
+}
+
+model Challenge {
+  id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  description String
+  type        ChallengeType
+  target      Int
+  rewardXp    Int
+  rewardCoins Int
+  rewardBadge BadgeSlug?
+  date        DateTime
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+
+  progress ChallengeProgress[]
+
+  @@index([date])
+  @@index([isActive])
+  @@map("challenges")
+}
+
+model ChallengeProgress {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String   @db.ObjectId
+  challengeId String   @db.ObjectId
+  progress    Int      @default(0)
+  completed   Boolean  @default(false)
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, challengeId])
+  @@index([userId, completed])
+  @@map("challenge_progress")
+}
+
+model Badge {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  slug        BadgeSlug @unique
+  name        String
+  description String
+  icon        String
+  createdAt   DateTime  @default(now())
+
+  userAchievements UserAchievement[]
+
+  @@map("badges")
+}
+
+model UserAchievement {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId     String   @db.ObjectId
+  badgeId    String   @db.ObjectId
+  unlockedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+  @@index([userId])
+  @@map("user_achievements")
+}
+
+model XpLog {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  amount    Int
+  reason    String
+  source    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("xp_logs")
+}
+
+model CoinTransaction {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  amount    Int
+  reason    String
+  type      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("coin_transactions")
+}
+
+model StoreItem {
+  id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  description String
+  category    StoreCategory
+  price       Int
+  previewUrl  String?
+  metadata    Json?
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+
+  ownedBy UserStoreItem[]
+
+  @@index([category])
+  @@index([isActive])
+  @@map("store_items")
+}
+
+model UserStoreItem {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId     String   @db.ObjectId
+  storeItemId String  @db.ObjectId
+  purchasedAt DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeItem StoreItem @relation(fields: [storeItemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, storeItemId])
+  @@map("user_store_items")
+}
+
+model Follow {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  followerId  String   @db.ObjectId
+  followingId String   @db.ObjectId
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+  @@map("followers")
+}
+
+model Notification {
+  id        String           @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String           @db.ObjectId
+  type      NotificationType
+  title     String
+  message   String
+  read      Boolean          @default(false)
+  metadata  Json?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model Quote {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  text      String
+  author    String?
+  category  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([isActive])
+  @@map("quotes")
+}
+
+model ProgrammingSnippet {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  language  String
+  title     String
+  code      String
+  difficulty String  @default("medium")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([language, isActive])
+  @@map("programming_snippets")
+}
+
+model DailyStreak {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  date      DateTime
+  testsCompleted Int @default(0)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+  @@map("daily_streaks")
+}
+
+model LeaderboardSnapshot {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  period    String
+  entries   Json
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([period, createdAt])
+  @@map("leaderboard_snapshots")
+}
